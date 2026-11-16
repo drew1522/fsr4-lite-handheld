@@ -31,6 +31,10 @@ public static class SupportReport
         var zipPath = Path.Combine(desktop, $"FSR4Lite-report-{DateTime.Now:yyyy-MM-dd-HHmm}.zip");
         if (File.Exists(zipPath)) zipPath = Path.Combine(desktop, $"FSR4Lite-report-{DateTime.Now:yyyy-MM-dd-HHmmss}.zip");
 
+        // No game on the card: a game stuck at a small splash screen isn't picked up as the game, so take the installed
+        // game OptiScaler ran in last (DOOM: The Dark Ages on a ROG Ally X, 2026-11-16).
+        game ??= LastPlayed(InstallRegistry.Load(), DateTime.Now);
+
         using var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create);
         Add(zip, "summary.txt", Summary(device, opti, settings, game));
         Add(zip, "helper.log", Tail(AppPaths.LogFile, LogLines));
@@ -57,6 +61,30 @@ public static class SupportReport
 
         Log.Info($"Support report created: {Redact(zipPath)}");
         return zipPath;
+    }
+
+    /// <summary>
+    /// The installed game whose OptiScaler.log was written last, if within the past hour, for a report made with no
+    /// game on the card. Null when OptiScaler hasn't run in any of them lately.
+    /// </summary>
+    public static GameContext? LastPlayed(IEnumerable<string> installDirs, DateTime now)
+    {
+        string? best = null;
+        var bestTime = now - TimeSpan.FromHours(1);
+        foreach (var dir in installDirs)
+        {
+            try
+            {
+                var log = Path.Combine(dir, "OptiScaler.log");
+                if (!File.Exists(log)) continue;
+                var t = File.GetLastWriteTime(log);
+                if (t > bestTime) { best = dir; bestTime = t; }
+            }
+            catch { /* unreadable folder: skip it */ }
+        }
+        if (best is null) return null;
+        var name = InstallManifest.TryLoad(best)?.GameName ?? Path.GetFileName(best);
+        return new GameContext(best, name, "(no game on the card; this is the game OptiScaler ran in last)");
     }
 
     // ------------------------------------------------------------------ summary
@@ -89,7 +117,7 @@ public static class SupportReport
 
         if (game is not null)
         {
-            s.AppendLine("== Game on the card ==");
+            s.AppendLine(game.CardText.StartsWith("(no game on the card") ? "== Game OptiScaler ran in last ==" : "== Game on the card ==");
             s.AppendLine($"Name:             {game.Name}");
             s.AppendLine($"Folder:           {Redact(game.ExeDir)}");
             s.AppendLine($"Card said:        {game.CardText}");
