@@ -18,6 +18,9 @@ public static class GameRules
         ["enshrouded.exe"] = new Rule("winmm.dll", () =>
             "In Enshrouded, pick DLSS as the upscaler. If DLSS isn't listed, turn the upscaler off, restart the game, " +
             "then pick DLSS."),
+        // OptiScaler wiki, Doom The Dark Ages: winmm.dll. As dxgi.dll (the Game Pass exe can't be read, so the widget
+        // fell back to it) FSR 4.1 Lite loaded but the game hung at its splash screen on a ROG Ally X (2026-11-16).
+        ["DOOMTheDarkAges.exe"] = new Rule("winmm.dll", () => null),
     };
 
     /// <summary>The loader name a game needs, or null for the default order.</summary>

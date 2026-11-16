@@ -42,6 +42,26 @@ public class InstallFolderTests
     }
 }
 
+public class GameRuleTests
+{
+    [Theory]
+    [InlineData("RDR2.exe")]
+    [InlineData("enshrouded.exe")]
+    [InlineData("DOOMTheDarkAges.exe")]                                       // hung at the splash screen as dxgi.dll
+    [InlineData(@"C:\XboxGames\DOOM- The Dark Ages\Content\DOOMTheDarkAges.exe")]
+    public void Games_that_need_winmm_get_it(string exe)
+    {
+        Assert.Equal("winmm.dll", GameRules.LoaderFor(exe));
+    }
+
+    [Fact]
+    public void Other_games_use_the_usual_order()
+    {
+        Assert.Null(GameRules.LoaderFor("DOOMEternalx64vk.exe"));
+        Assert.Equal("", GameRules.TipFor("DOOMTheDarkAges.exe"));
+    }
+}
+
 public class NothingToUpgradeTests
 {
     [Fact]
