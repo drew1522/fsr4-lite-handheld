@@ -39,8 +39,8 @@ editing an ini file and picking the model in an in-game menu, for every game.
 game, and pick its upscaler. That's it.
 
 <p align="center">
-  <img src="docs/images/widget-active.png" width="800"
-       alt="FSR 4.1 Lite widget over Valor Mortis, with the green FSR 4.1 Lite active badge and rendering 960x540 to 1920x1080" />
+  <img src="docs/images/how-it-works.png" width="100%"
+       alt="Three steps in the widget over Valor Mortis on a ROG Ally X: 1, press Install FSR 4.1 Lite. 2, the card says Installed, restart the game. 3, the green FSR 4.1 Lite active badge, rendering 960x540 to 1920x1080." />
 </p>
 
 ## What you get
@@ -87,15 +87,11 @@ tells you when it's done; open Game Bar again to use the new version. Your setti
 ## Use it in a game
 
 1. Start the game, open Game Bar and the widget. It picks up the game you're playing.
-2. Press **Install FSR 4.1 Lite**.
-
-   <img src="docs/images/widget-install.png" width="720"
-        alt="The game card before installing: upscalers found and the Install FSR 4.1 Lite button" />
-
+2. Press **Install FSR 4.1 Lite**. The card turns amber and asks you to restart the game.
 3. Restart the game and turn on its upscaler. Pick **FSR** when the card says FSR was found; if it tells you to pick
    **DLSS** or **XeSS**, use that, because that game's FSR is built in.
 
-Once it's running, the badge turns green and a notification confirms it.
+Once it's running, the badge turns green, the card shows the live render resolution, and a notification confirms it.
 
 **Want proof on screen?** The widget's **Show FPS and render resolution in game** switch adds a small overlay in the
 corner, and pressing **Insert** in the game opens OptiScaler's menu, where the FSR4 model reads **INT8 Lite**.
