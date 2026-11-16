@@ -315,6 +315,7 @@ public sealed class HostService
         }
         var frameGen = api == "DX12" ? FrameGenJson(scan, manifest, window.ProcessId, exeDir, live) : null;
         var nothingToUpgrade = GameScan.NothingToUpgrade(scan.State, CompatList.IsLoaded, compat is not null, api);
+        var notWorking = GameRules.NotWorking(scan.ExeName, installed: scan.State == GameState.Installed);
 
         return new
         {
@@ -329,8 +330,8 @@ public sealed class HostService
             exeDir,
             exeName = Path.GetFileName(exe),
             state = scan.State.ToString(),
-            stateText = nothingToUpgrade ? GameScan.NothingToUpgradeText : StateText(scan) + REFrameworkText(scan, compat) + OptiPatcherText(scan, compat) + GameRules.TipFor(scan.ExeName),
-            canInstall = scan.State is GameState.Ready or GameState.NoUpscalerFound && !nothingToUpgrade,
+            stateText = notWorking ?? (nothingToUpgrade ? GameScan.NothingToUpgradeText : StateText(scan) + REFrameworkText(scan, compat) + OptiPatcherText(scan, compat) + GameRules.TipFor(scan.ExeName)),
+            canInstall = scan.State is GameState.Ready or GameState.NoUpscalerFound && !nothingToUpgrade && notWorking is null,
             installed = scan.State == GameState.Installed,
             upscalers = scan.Upscalers,
             renderScale = manifest?.RenderScale ?? scan.Manifest?.RenderScale ?? "game",
@@ -663,6 +664,7 @@ public sealed class HostService
         if (InstallFolders.IsUnsafe(exeDir))
             return Fail("That isn't a game's own folder, so FSR 4.1 Lite won't install there.");
         if (scan.State is not (GameState.Ready or GameState.NoUpscalerFound)) return Fail(StateText(scan));
+        if (GameRules.NotWorking(scan.ExeName) is { } notWorking) return Fail(notWorking);
 
         int pid;
         lock (_seen) _seenPid.TryGetValue(exeDir, out pid);

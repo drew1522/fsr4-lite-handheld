@@ -23,6 +23,25 @@ public static class GameRules
         ["DOOMTheDarkAges.exe"] = new Rule("winmm.dll", () => null),
     };
 
+    /// <summary>
+    /// Games OptiScaler can't run in yet, by exe name: installs are refused with the reason, and an existing install
+    /// keeps its Uninstall button. Remove an entry once a nightly fixes the game.
+    /// </summary>
+    private static readonly Dictionary<string, string> NotWorkingGames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // ROG Ally X, 2026-11-16, Nov 16 nightly, Game Pass: OptiScaler's log stops 0.1 s into startup, right after it
+        // loads amdvkffx64.dll (the widget's copy, and the AMD driver's with ours renamed), as dxgi.dll and winmm.dll.
+        // The game never gets past its splash screen. Reported to OptiScaler.
+        ["DOOMTheDarkAges.exe"] = "DOOM: The Dark Ages",
+    };
+
+    /// <summary>Why FSR 4.1 Lite can't go in this game yet (one line for the card), or null.</summary>
+    public static string? NotWorking(string? exeName, bool installed = false) =>
+        exeName is not null && NotWorkingGames.TryGetValue(Path.GetFileName(exeName), out var game)
+            ? $"OptiScaler doesn't start in {game} yet, so the game stops at its splash screen. " +
+              (installed ? "Uninstall FSR 4.1 Lite to play it." : "Use the game's own upscaler for now.")
+            : null;
+
     /// <summary>The loader name a game needs, or null for the default order.</summary>
     public static string? LoaderFor(string? exeName) =>
         exeName is not null && Rules.TryGetValue(Path.GetFileName(exeName), out var r) ? r.Loader : null;

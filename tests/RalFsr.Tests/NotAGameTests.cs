@@ -60,6 +60,18 @@ public class GameRuleTests
         Assert.Null(GameRules.LoaderFor("DOOMEternalx64vk.exe"));
         Assert.Equal("", GameRules.TipFor("DOOMTheDarkAges.exe"));
     }
+
+    [Fact]
+    public void Doom_the_dark_ages_is_blocked_until_optiscaler_starts_in_it()
+    {
+        var card = GameRules.NotWorking(@"C:\XboxGames\DOOM- The Dark Ages\Content\DOOMTheDarkAges.exe");
+        Assert.NotNull(card);
+        Assert.Contains("own upscaler", card);
+        Assert.Contains("Uninstall", GameRules.NotWorking("DOOMTheDarkAges.exe", installed: true));
+        Assert.DoesNotContain("—", card);
+        Assert.Null(GameRules.NotWorking("DOOMEternalx64vk.exe"));
+        Assert.Null(GameRules.NotWorking(null));
+    }
 }
 
 public class NothingToUpgradeTests
