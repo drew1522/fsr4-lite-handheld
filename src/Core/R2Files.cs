@@ -1,8 +1,9 @@
 namespace RalFsrHelper.Core;
 
 /// <summary>
-/// ROG Ally Life's R2 bucket, through its r2.dev address. The FSR 4.1.2 driver files come from here
-/// (fsr4/amdxcffx64.dll and fsr4/amdvkffx64.dll); OptiScaler comes from its own GitHub nightly release.
+/// ROG Ally Life's R2 bucket, through its r2.dev address: the second source of the FSR 4.1.2 driver files
+/// (fsr4/amdxcffx64.dll and fsr4/amdvkffx64.dll), after GitLab (see Fsr4Download.Sources). OptiScaler comes from its
+/// own GitHub nightly release.
 /// The media.rogallylife.com custom domain isn't used: it sits behind the zone's bot protection, which refuses the
 /// helper with 403.
 /// </summary>

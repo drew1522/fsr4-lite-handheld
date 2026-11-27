@@ -3,12 +3,12 @@ using System.Net;
 namespace RalFsrHelper.Core;
 
 /// <summary>
-/// Downloads the FSR 4.1.2 driver files so users never handle them by hand, from the fsr4/ folder of ROG Ally Life's
-/// R2 bucket through its r2.dev address. (The media.rogallylife.com custom domain sits behind the zone's bot
-/// protection, which refuses the helper.)
+/// Downloads the FSR 4.1.2 driver files so users never handle them by hand, from the first source in
+/// <see cref="Sources"/> that answers.
 ///
 /// Once a day the helper reads the files' ETags with two HEAD requests and downloads only if they changed, so
-/// uploading new DLLs over the old ones in fsr4/ updates every user.
+/// uploading new DLLs over the old ones updates every user. When the source changes (a new first source, or a
+/// fallback), files already on the PC with the same sizes that pass the checks below are kept, not downloaded again.
 ///
 /// Each DLL is used only after the same checks as a manual import: a valid AMD or WHQL signature on an AMD driver
 /// file, at least version 2.4.0.4370. Nothing replaces the current files unless every downloaded file passes.
@@ -16,23 +16,41 @@ namespace RalFsrHelper.Core;
 public static class Fsr4Download
 {
     /// <summary>
-    /// Where the FSR 4 files come from, tried in order: ROG Ally Life's R2 bucket, then a GitHub release in the separate
-    /// db1522/fsr4-files repo (kept apart from the widget's repo on purpose). Some networks block or stall r2.dev
-    /// addresses while GitHub works, so the fallback keeps those players covered. Every file still has to pass the AMD
-    /// signature check, whichever source it came from.
+    /// Where the FSR 4 files come from, tried in order:
+    /// 1. GitLab, the public db1261/fsr4-files project (the files at its root). It answers HEAD with an ETag and
+    ///    Content-Length and serves the files without a redirect.
+    /// 2. ROG Ally Life's R2 bucket through its r2.dev address, which some networks block or stall. (The
+    ///    media.rogallylife.com custom domain sits behind the zone's bot protection, which refuses the helper.)
+    /// 3. The GitHub release in db1522/fsr4-files. That account was suspended in Nov 2026, so this answers 404 for now;
+    ///    it stays last in case the account comes back.
+    /// Every file still has to pass the AMD signature and version checks, whichever source it came from.
     /// </summary>
-    private static readonly (string Name, string Base)[] Sources =
+    public static readonly IReadOnlyList<(string Name, string Base)> Sources = new[]
     {
+        ("GitLab", "https://gitlab.com/db1261/fsr4-files/-/raw/main/"),
         ("R2", R2Files.Fsr4Folder),
         ("GitHub", "https://github.com/db1522/fsr4-files/releases/latest/download/"),
     };
+
+    /// <summary>Replaces the network for tests.</summary>
+    public static HttpMessageHandler? Handler { get; set; }
+
+    /// <summary>
+    /// The AMD signature and version checks on a folder of DLLs. Replaceable for tests, which have no AMD-signed files.
+    /// </summary>
+    public static Func<string, List<(string File, string Name)>> Checks { get; set; } = Validate;
+
+    /// <summary>The real checks, for tests to put back.</summary>
+    public static readonly Func<string, List<(string File, string Name)>> DefaultChecks = Validate;
 
     private static readonly TimeSpan CheckInterval = TimeSpan.FromHours(24);
     private static string StatePath => Path.Combine(AppPaths.Fsr4Dir, "download-source.txt");
     private static string CheckPath => Path.Combine(AppPaths.Fsr4Dir, "download-checked.txt");
 
-    private static readonly HttpClient Http = Create(followRedirects: true, TimeSpan.FromMinutes(30));
-    private static readonly HttpClient NoRedirect = Create(followRedirects: false, TimeSpan.FromSeconds(12));
+    private static readonly HttpClient RealHttp = Create(followRedirects: true, TimeSpan.FromMinutes(30));
+    private static readonly HttpClient RealNoRedirect = Create(followRedirects: false, TimeSpan.FromSeconds(12));
+    private static HttpClient Http => Handler is null ? RealHttp : new HttpClient(Handler, disposeHandler: false);
+    private static HttpClient NoRedirect => Handler is null ? RealNoRedirect : new HttpClient(Handler, disposeHandler: false);
 
     private static HttpClient Create(bool followRedirects, TimeSpan timeout)
     {
@@ -61,10 +79,21 @@ public static class Fsr4Download
                 try
                 {
                     // Cheap fingerprint first: if it matches what we already have, there's nothing to download.
-                    var fingerprint = await FingerprintAsync(source, ct);
-                    if (haveFiles && fingerprint is not null && fingerprint == recorded)
+                    var (fingerprint, sizes) = await FingerprintAsync(source, ct);
+                    if (haveFiles && fingerprint == recorded)
                     {
                         WriteText(CheckPath, DateTime.UtcNow.ToString("o"));
+                        return new Result(false, null);
+                    }
+
+                    // A different source (GitLab first since Nov 2026, or a fallback) has a different fingerprint for
+                    // the same files. Keep the ones on the PC when their sizes match and they pass the checks, so a
+                    // source change alone never makes every player download 150 MB again.
+                    if (haveFiles && SameFiles(AppPaths.Fsr4Dir, sizes))
+                    {
+                        WriteText(StatePath, fingerprint);
+                        WriteText(CheckPath, DateTime.UtcNow.ToString("o"));
+                        Log.Info($"FSR 4 files on this PC match {source.Name}'s; kept them");
                         return new Result(false, null);
                     }
 
@@ -74,13 +103,13 @@ public static class Fsr4Download
                     await FetchAsync(source, unpacked, progress, ct);
 
                     progress.Report("Checking the FSR 4 files...");
-                    var accepted = Validate(unpacked);
+                    var accepted = Checks(unpacked);
 
                     // Every file passed: only now replace the current ones.
                     foreach (var (file, name) in accepted)
                         File.Copy(file, Path.Combine(AppPaths.Fsr4Dir, name), overwrite: true);
 
-                    if (fingerprint is not null) WriteText(StatePath, fingerprint);
+                    WriteText(StatePath, fingerprint);
                     WriteText(CheckPath, DateTime.UtcNow.ToString("o"));
                     Log.Info($"FSR 4 files updated from {source.Name}: {string.Join(", ", accepted.Select(a => a.Name))}");
                     return new Result(true, null);
@@ -104,10 +133,15 @@ public static class Fsr4Download
 
     private static readonly string[] Files = { InstallConfig.Dx12Fsr4File, InstallConfig.VulkanFsr4File };
 
-    /// <summary>Identifies the files currently on the host without downloading them.</summary>
-    private static async Task<string?> FingerprintAsync((string Name, string Base) source, CancellationToken ct)
+    /// <summary>
+    /// Identifies the files currently on the host without downloading them, with each file's size when the host gives
+    /// one (null for GitHub's redirects).
+    /// </summary>
+    private static async Task<(string Fingerprint, Dictionary<string, long?> Sizes)> FingerprintAsync(
+        (string Name, string Base) source, CancellationToken ct)
     {
         var tags = new List<string>();
+        var sizes = new Dictionary<string, long?>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in Files)
         {
             using var request = new HttpRequestMessage(HttpMethod.Head, source.Base + name);
@@ -117,14 +151,38 @@ public static class Fsr4Download
             {
                 // GitHub's latest/download link redirects to the current release's file: the target names the release.
                 tags.Add(location.ToString());
+                sizes[name] = null;
                 continue;
             }
             if (!response.IsSuccessStatusCode)
                 throw new HttpRequestException(
                     $"{source.Name} answered HTTP {code} {response.ReasonPhrase} for {name}", null, response.StatusCode);
             tags.Add(response.Headers.ETag?.Tag ?? response.Content.Headers.ContentLength?.ToString() ?? "?");
+            sizes[name] = response.Content.Headers.ContentLength;
         }
-        return source.Name.ToLowerInvariant() + ":" + string.Join("|", tags);
+        return (source.Name.ToLowerInvariant() + ":" + string.Join("|", tags), sizes);
+    }
+
+    /// <summary>
+    /// Whether the files in <paramref name="dir"/> are the host's: every file the host lists is there with the same
+    /// size, and they all pass <see cref="Checks"/>. False when any size is unknown.
+    /// </summary>
+    public static bool SameFiles(string dir, IReadOnlyDictionary<string, long?> remoteSizes)
+    {
+        try
+        {
+            if (remoteSizes.Count == 0) return false;
+            foreach (var (name, size) in remoteSizes)
+            {
+                var local = Path.Combine(dir, name);
+                if (size is null || !File.Exists(local) || new FileInfo(local).Length != size) return false;
+            }
+            return Checks(dir).Count == remoteSizes.Count;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Downloads the host's files and leaves the DLLs in <paramref name="unpacked"/>.</summary>
