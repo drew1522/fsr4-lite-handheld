@@ -22,7 +22,11 @@ param(
     [string]$Version,
 
     # Fail instead of creating a certificate (optional, for reusing one certificate across releases).
-    [switch]$RequireExistingCertificate
+    [switch]$RequireExistingCertificate,
+
+    # Sign with this exact certificate (its thumbprint), for local release builds on a PC with more than one
+    # "CN=ROG Ally Life" certificate. The permanent one is 0D313E053CB3AF2449C1D66336A380FB54DC05A2.
+    [string]$Thumbprint
 )
 
 $ErrorActionPreference = 'Stop'
@@ -55,7 +59,9 @@ Get-ChildItem $hostOut -Filter *.pdb | Remove-Item -Force
 Step 'Finding the signing certificate'
 $cert = Get-ChildItem Cert:\CurrentUser\My |
     Where-Object { $_.Subject -eq $subject -and $_.HasPrivateKey -and $_.NotAfter -gt (Get-Date) } |
+    Where-Object { -not $Thumbprint -or $_.Thumbprint -eq $Thumbprint } |
     Sort-Object NotAfter -Descending | Select-Object -First 1
+if (-not $cert -and $Thumbprint) { throw "The certificate $Thumbprint isn't in your certificate store with its private key." }
 if (-not $cert -and $RequireExistingCertificate) {
     throw "No '$subject' certificate with a private key was found."
 }
@@ -71,7 +77,11 @@ if (-not $cert) {
 
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 if (-not (Test-Path $vswhere)) { throw 'Visual Studio 2022 not found. Install it with the "Universal Windows Platform development" workload.' }
-$msbuild = & $vswhere -latest -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
+# Visual Studio 2022 (any edition, Build Tools included) first: its UWP build targets (WindowsXaml\v17.0) are what the
+# widget needs, and newer versions may not have them.
+$msbuild = & $vswhere -products * -version '[17.0,18.0)' -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' |
+    Where-Object { Test-Path (Join-Path (Split-Path (Split-Path (Split-Path $_))) 'Microsoft\WindowsXaml') } | Select-Object -First 1
+if (-not $msbuild) { $msbuild = & $vswhere -latest -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1 }
 if (-not $msbuild) { throw 'MSBuild not found in the Visual Studio install.' }
 $widgetProject = Join-Path $widgetDir 'RalFsr.Widget.csproj'
 
