@@ -41,7 +41,7 @@ public sealed class FrameGenPreset
 /// </summary>
 public static class FrameGenPresets
 {
-    public const string RawUrl = "https://raw.githubusercontent.com/db1522/fsr4-lite-rog-ally/main/data/framegen-presets.json";
+    public const string RawUrl = "https://raw.githubusercontent.com/drew1522/fsr4-lite-rog-ally/main/data/framegen-presets.json";
     public const string HudFixWikiUrl = "https://raw.githubusercontent.com/wiki/optiscaler/OptiScaler/Hudfix-incompatible.md";
 
     private static string PresetCache => Path.Combine(AppPaths.Root, "framegen-presets.json");
