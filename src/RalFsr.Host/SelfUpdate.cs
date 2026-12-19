@@ -17,7 +17,7 @@ namespace RalFsrHelper.Host;
 /// </summary>
 public static class SelfUpdate
 {
-    public const string Repo = "drew1522/fsr4-lite-rog-ally";
+    public const string Repo = "drew1522/fsr4-lite-handheld";
     private const string LatestUrl = "https://github.com/" + Repo + "/releases/latest";
     /// <summary>Background check interval (the helper can run for days as the notification watcher).</summary>
     public static readonly TimeSpan CheckEvery = TimeSpan.FromHours(6);

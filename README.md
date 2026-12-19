@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/drew1522/fsr4-lite-rog-ally/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/drew1522/fsr4-lite-rog-ally?style=for-the-badge&labelColor=161616&label=Release&color=C8102E"></a>
-  <a href="https://github.com/drew1522/fsr4-lite-rog-ally/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/drew1522/fsr4-lite-rog-ally/total?style=for-the-badge&labelColor=161616&label=Downloads&color=1F8A3B"></a>
+  <a href="https://github.com/drew1522/fsr4-lite-handheld/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/drew1522/fsr4-lite-handheld?style=for-the-badge&labelColor=161616&label=Release&color=C8102E"></a>
+  <a href="https://github.com/drew1522/fsr4-lite-handheld/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/drew1522/fsr4-lite-handheld/total?style=for-the-badge&labelColor=161616&label=Downloads&color=1F8A3B"></a>
   <img alt="GPU: AMD RDNA 2, 3 and 3.5" src="https://img.shields.io/badge/GPU-AMD%20RDNA%202%20%7C%203%20%7C%203.5-6F42C1?style=for-the-badge&labelColor=161616">
   <img alt="Requires Xbox Game Bar" src="https://img.shields.io/badge/Requires-Xbox%20Game%20Bar-107C10?style=for-the-badge&labelColor=161616">
 </p>
@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/drew1522/fsr4-lite-rog-ally/releases/latest/download/FSR4Lite_x64.zip"><img alt="Download FSR 4.1 Lite" src="https://img.shields.io/badge/-Download%20FSR%204.1%20Lite-C8102E?style=for-the-badge" height="36"></a>
+  <a href="https://github.com/drew1522/fsr4-lite-handheld/releases/latest/download/FSR4Lite_x64.zip"><img alt="Download FSR 4.1 Lite" src="https://img.shields.io/badge/-Download%20FSR%204.1%20Lite-C8102E?style=for-the-badge" height="36"></a>
 </p>
 <p align="center">
   <a href="https://rogallylife.com/2026/10/26/fsr-4-1-2-lite-on-the-rog-ally/"><img alt="Full guide" src="https://img.shields.io/badge/-Full%20guide-0078D4?style=for-the-badge" height="36"></a>
@@ -71,7 +71,7 @@ game, and pick its upscaler. That's it.
 
 ## Install
 
-1. **[Download FSR4Lite_x64.zip](https://github.com/drew1522/fsr4-lite-rog-ally/releases/latest/download/FSR4Lite_x64.zip)**
+1. **[Download FSR4Lite_x64.zip](https://github.com/drew1522/fsr4-lite-handheld/releases/latest/download/FSR4Lite_x64.zip)**
    and unzip it.
 2. Double-click **Install.cmd**. Windows asks for administrator permission once, to trust the ROG Ally Life
    certificate. The widget is free, so it's signed with ROG Ally Life's own certificate rather than a paid one.
@@ -288,7 +288,7 @@ game-specific setting, such as DirectX 12.
 Open the widget (over the game, if it's about one game) and press **Create support report** in Setup. It saves a file
 to your Desktop with the logs and settings needed to help, with your Windows user name removed. Send it to
 [contact@rogallylife.com](mailto:contact@rogallylife.com), or attach it to a
-[GitHub issue](https://github.com/drew1522/fsr4-lite-rog-ally/issues).
+[GitHub issue](https://github.com/drew1522/fsr4-lite-handheld/issues).
 </details>
 
 ## Credits
@@ -390,7 +390,7 @@ automatic game updates, which also put it back if a game update removes it. Unin
 folder if the widget made it and it's empty; the player's own files in that folder are never touched.
 
 **Widget updates.** The helper reads the newest release from the redirect of
-`github.com/drew1522/fsr4-lite-rog-ally/releases/latest` (no GitHub API, so no rate limit) whenever the widget is
+`github.com/drew1522/fsr4-lite-handheld/releases/latest` (no GitHub API, so no rate limit) whenever the widget is
 opened (at most every 30 minutes) and every 6 hours in the background, and compares it with the installed package
 version. Updating downloads that release's `FSR4Lite_x64.zip` into
 `%ProgramData%\ROGAllyLife\FSR4LiteUpdate` (no spaces) and runs its `install.ps1` outside the widget's package:
