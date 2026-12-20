@@ -491,10 +491,17 @@ public sealed class HostService
     private GameScan? ScanGame(string exe, string exeDir, string? targetName, bool targetIsGame)
     {
         var match = MatchCatalog(exe);
-        var root = match?.InstallRoot ?? GuessRoot(exeDir);
+        var root = match?.InstallRoot ?? GameAnalyzer.GuessRoot(exeDir);
 
         // Only treat it as a game if a launcher knows it, Game Bar says so, or the folder looks like one.
-        if (match is null && !targetIsGame && !LooksLikeGame(root)) return null;
+        if (match is null && !targetIsGame && !LooksLikeGame(root))
+        {
+            LastNotGame = $"{exe} (folder checked: {root}; no launcher knows it, Game Bar doesn't call it a game, no game files found)";
+            lock (_notGameLogged)
+                if (_notGameLogged.Add(exe)) Log.Info($"Not taken for a game: {LastNotGame}");
+            return null;
+        }
+        LastNotGame = "";
 
         var name = match?.Name
                    ?? (targetIsGame && !string.IsNullOrWhiteSpace(targetName) ? targetName : null)
@@ -1241,22 +1248,11 @@ public sealed class HostService
             .FirstOrDefault();
     }
 
-    /// <summary>
-    /// For Unreal games the exe sits in &lt;root&gt;\&lt;Project&gt;\Binaries\Win64 (Steam, Epic) or Binaries\WinGDK (Xbox app /
-    /// Game Pass builds), so the game root is three levels up.
-    /// </summary>
-    private static string GuessRoot(string exeDir)
-    {
-        var dir = new DirectoryInfo(exeDir);
-        if ((dir.Name.Equals("Win64", StringComparison.OrdinalIgnoreCase) ||
-             dir.Name.Equals("WinGDK", StringComparison.OrdinalIgnoreCase)) &&
-            dir.Parent?.Name.Equals("Binaries", StringComparison.OrdinalIgnoreCase) == true &&
-            dir.Parent.Parent?.Parent is { } root)
-        {
-            return root.FullName;
-        }
-        return exeDir;
-    }
+    /// <summary>Programs already logged as "not a game" this session, so the log says it once per exe.</summary>
+    private readonly HashSet<string> _notGameLogged = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Why the last large window under Game Bar wasn't taken for a game, for the support report.</summary>
+    public static string LastNotGame { get; private set; } = "";
 
     private static readonly string[] GameMarkers =
     {

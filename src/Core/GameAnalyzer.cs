@@ -220,6 +220,35 @@ public static class GameAnalyzer
     }
 
     /// <summary>
+    /// For Unreal games the exe sits in &lt;root&gt;\&lt;Project&gt;\Binaries\Win64 (Steam, Epic) or Binaries\WinGDK (Xbox app /
+    /// Game Pass builds), so the game root is three levels up. Some Unreal games keep the real exe in a store folder
+    /// instead: Phantom Blade Zero has PBZ\platform\steam\PBZ.exe on Steam and PBZ\epicgamestore on Epic, with Engine and
+    /// ProjectPBZ beside it. There the root is the nearest folder up to two levels above that holds Engine.
+    /// </summary>
+    public static string GuessRoot(string exeDir)
+    {
+        var dir = new DirectoryInfo(exeDir);
+        if ((dir.Name.Equals("Win64", StringComparison.OrdinalIgnoreCase) ||
+             dir.Name.Equals("WinGDK", StringComparison.OrdinalIgnoreCase)) &&
+            dir.Parent?.Name.Equals("Binaries", StringComparison.OrdinalIgnoreCase) == true &&
+            dir.Parent.Parent?.Parent is { } root)
+        {
+            return root.FullName;
+        }
+
+        var up = dir.Parent;
+        for (var i = 0; i < 2 && up is not null && !InstallFolders.IsUnsafe(up.FullName); i++, up = up.Parent)
+        {
+            try
+            {
+                if (Directory.Exists(Path.Combine(up.FullName, "Engine"))) return up.FullName;
+            }
+            catch { break; }
+        }
+        return exeDir;
+    }
+
+    /// <summary>
     /// Unreal Engine games: the root exe is only a launcher, so OptiScaler goes next to
     /// &lt;Project&gt;\Binaries\Win64\*-Win64-Shipping.exe (never Engine\Binaries).
     /// Everything else: the folder holding the largest real game exe.
