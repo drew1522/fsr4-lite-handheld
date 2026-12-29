@@ -117,9 +117,11 @@ public static class SupportReport
         // Which program sat under Game Bar, and why it wasn't taken for a game if it wasn't (Phantom Blade Zero on
         // Epic, 2026-12-20: the card stayed empty and the report couldn't say why).
         s.AppendLine("== Window under Game Bar ==");
-        ForegroundGame.Window? window = null;
-        try { window = ForegroundGame.Find(); } catch { /* best effort */ }
-        s.AppendLine($"Program:          {(window is null ? "none found (no large window from a program other than Game Bar)" : Redact(window.ExePath))}");
+        var windows = new List<ForegroundGame.Window>();
+        try { windows = ForegroundGame.FindAll(); } catch { /* best effort */ }
+        s.AppendLine($"Program:          {(windows.Count == 0 ? "none found (no large window from a program other than Game Bar)" : Redact(windows[0].ExePath))}");
+        foreach (var below in windows.Skip(1).Select(w => w.ExePath).Distinct().Take(5))
+            s.AppendLine($"Below it:         {Redact(below)}");
         if (HostService.LastNotGame.Length > 0) s.AppendLine($"Not a game:       {Redact(HostService.LastNotGame)}");
         s.AppendLine();
 

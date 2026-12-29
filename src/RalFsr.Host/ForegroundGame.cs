@@ -32,6 +32,9 @@ public static class ForegroundGame
 
         // The touch keyboard can cover most of a handheld's screen. Content Manager launches Assetto Corsa (and No Hesi).
         "TabTip.exe", "Content Manager.exe", "Content Manager Safe.exe",
+
+        // Frame generation tools that draw over the game.
+        "ally_fg.exe", "LosslessScaling.exe",
     };
 
     /// <summary>
@@ -51,9 +54,13 @@ public static class ForegroundGame
     public static bool IsProtectedAppPath(string path) =>
         ProtectedPackages.Any(p => path.Contains(@"\WindowsApps\" + p, StringComparison.OrdinalIgnoreCase));
 
-    public static Window? Find()
+    /// <summary>The top-most window that could be a game.</summary>
+    public static Window? Find() => FindAll().FirstOrDefault();
+
+    /// <summary>Every large window that could be a game, top-most first (see GameWindowPicker).</summary>
+    public static List<Window> FindAll()
     {
-        Window? found = null;
+        var found = new List<Window>();
         var self = Environment.ProcessId;
         var windowsDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
 
@@ -70,8 +77,8 @@ public static class ForegroundGame
             if (exe.StartsWith(windowsDir, StringComparison.OrdinalIgnoreCase)) return true;
             if (InstallFolders.IsUnsafe(Path.GetDirectoryName(exe) ?? "")) return true;
 
-            found = new Window((int)pid, exe, Title(hwnd), ClientHeight(hwnd));
-            return false; // stop at the top-most match
+            found.Add(new Window((int)pid, exe, Title(hwnd), ClientHeight(hwnd)));
+            return true;
         }, IntPtr.Zero);
 
         return found;
@@ -130,6 +137,8 @@ public static class ForegroundGame
     {
         if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) return false;
         if (GetWindow(hwnd, GwOwner) != IntPtr.Zero) return false;
+        // Clicks pass straight through: an overlay drawn over the game, never the game itself.
+        if ((GetWindowLong(hwnd, GwlExStyle) & WsExTransparent) != 0) return false;
         if (DwmGetWindowAttribute(hwnd, DwmwaCloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return false;
         if (!GetWindowRect(hwnd, out var rect)) return false;
 
@@ -150,6 +159,8 @@ public static class ForegroundGame
     }
 
     private const int GwOwner = 4;
+    private const int GwlExStyle = -20;
+    private const int WsExTransparent = 0x20;
     private const int DwmwaCloaked = 14;
     private const uint MonitorDefaultToNearest = 2;
     private const uint ProcessQueryLimitedInformation = 0x1000;
@@ -179,6 +190,7 @@ public static class ForegroundGame
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc proc, IntPtr lParam);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hwnd, int index);
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hwnd, int cmd);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);

@@ -258,8 +258,12 @@ public sealed class HostService
 
     private object? CurrentGame(string? targetName, bool targetIsGame, Lazy<List<string>> running)
     {
-        var window = ForegroundGame.Find();
-        if (window is null) return null;
+        var windows = ForegroundGame.FindAll();
+        if (windows.Count == 0) return null;
+        var choice = GameWindowPicker.Pick(windows.Select(w => w.ExePath).ToList(), targetName, targetIsGame,
+            Catalog().Select(g => (g.Name, g.InstallRoot)).ToList());
+        var window = windows[choice.Index];
+        targetIsGame = choice.TrustGameBar;
 
         var exe = window.ExePath;
         var exeDir = Path.GetDirectoryName(exe)!;
@@ -1234,15 +1238,19 @@ public sealed class HostService
         lock (_scanCache) _scanCache.Remove(exeDir);
     }
 
-    private GameEntry? MatchCatalog(string exePath)
+    private List<GameEntry> Catalog()
     {
         if (_catalog is null || DateTime.Now - _catalogAt > TimeSpan.FromMinutes(2))
         {
             _catalog = GameCatalog.GetAll();
             _catalogAt = DateTime.Now;
         }
+        return _catalog;
+    }
 
-        return _catalog
+    private GameEntry? MatchCatalog(string exePath)
+    {
+        return Catalog()
             .Where(g => exePath.StartsWith(g.InstallRoot.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(g => g.InstallRoot.Length)
             .FirstOrDefault();
